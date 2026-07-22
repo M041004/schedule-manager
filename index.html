@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日程管理</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #ffeef1 0%, #fff3f5 50%, #ffe8ec 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 48px 16px;
+        }
+
+        .main-card {
+            width: 100%;
+            max-width: 600px;
+            background: #ffffff;
+            border-radius: 24px;
+            padding: 40px;
+            box-shadow: 0 6px 26px rgba(214, 160, 172, 0.16);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .main-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 36px rgba(214, 160, 172, 0.22);
+        }
+
+        .title {
+            text-align: center;
+            font-size: 30px;
+            color: #b9698a;
+            font-weight: 600;
+            margin-bottom: 34px;
+        }
+        .title span {
+            margin-right: 8px;
+        }
+        .input-wrap {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 26px;
+        }
+        #taskInput {
+            flex: 1;
+            padding: 14px 18px;
+            border: 1px solid #f0d6dd;
+            border-radius: 14px;
+            font-size: 16px;
+            background: #fff;
+            transition: all 0.24s ease;
+        }
+        #taskInput::placeholder {
+            color: #c8a3b1;
+        }
+        #taskInput:hover {
+            border-color: #e2b8c4;
+        }
+        #taskInput:focus {
+            outline: none;
+            border-color: #d488a2;
+            box-shadow: 0 0 0 3px rgba(216, 142, 166, 0.15);
+        }
+
+        #addBtn {
+            padding: 0 26px;
+            background-color: #d488a2;
+            color: white;
+            border: none;
+            border-radius: 14px;
+            font-size: 16px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.24s ease;
+        }
+        #addBtn:hover {
+            background-color: #c27490;
+            transform: translateY(-2px);
+        }
+        #addBtn:active {
+            transform: scale(0.97);
+        }
+
+
+        .task-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .empty-text {
+            text-align: center;
+            color: #c2a0ae;
+            padding: 36px 0;
+            font-size: 16px;
+        }
+        .task-item {
+            display: flex;
+            align-items: center;
+            background-color: #fef4f7;
+            border-radius: 14px;
+            padding: 16px 20px;
+            gap: 16px;
+            transition: all 0.24s ease;
+        }
+        .task-item:hover {
+            background-color: #fee9ef;
+            transform: translateY(-2px);
+            box-shadow: 0 3px 12px rgba(214, 160, 172, 0.12);
+        }
+
+        .task-checkbox {
+            width: 22px;
+            height: 22px;
+            cursor: pointer;
+            accent-color: #d488a2;
+        }
+        .task-content {
+            flex: 1;
+            font-size: 17px;
+            color: #3a3033;
+            transition: 0.2s;
+        }
+        .task-content.completed {
+            text-decoration: line-through;
+            color: #b997a5;
+        }
+
+        .del-btn {
+            background-color: #dd6b8c;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 8px 18px;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.24s ease;
+        }
+        .del-btn:hover {
+            background-color: #cc587b;
+            transform: translateY(-2px);
+        }
+        .del-btn:active {
+            transform: scale(0.96);
+        }
+
+        @media (max-width: 560px) {
+            .main-card {
+                padding: 26px;
+            }
+            .title {
+                font-size: 24px;
+            }
+            .input-wrap {
+                flex-direction: column;
+            }
+            #addBtn {
+                width: 100%;
+                padding: 13px 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="main-card">
+        <div class="title">
+            <span>🗓️</span>日程管理
+        </div>
+        <div class="input-wrap">
+            <input id="taskInput" placeholder="请输入日程内容...">
+            <button id="addBtn">新增日程</button>
+        </div>
+        <div id="taskList" class="task-list"></div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = "schedule_task_list";
+        const taskInput = document.getElementById("taskInput");
+        const addBtn = document.getElementById("addBtn");
+        const taskList = document.getElementById("taskList");
+
+        
+        function getTasks() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            return data ? JSON.parse(data) : [];
+        }
+       
+        function saveTasks(list) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        }
+        
+        function escapeHtml(str) {
+            return str.replace(/&/g,"&amp;")
+                      .replace(/</g,"&lt;")
+                      .replace(/>/g,"&gt;")
+                      .replace(/"/g,"&quot;");
+        }
+   
+        function renderTask() {
+            const tasks = getTasks();
+            taskList.innerHTML = "";
+            if(tasks.length === 0) {
+                taskList.innerHTML = `<div class="empty-text">暂无日程，添加第一条日程吧</div>`;
+                return;
+            }
+            tasks.forEach((task, index) => {
+                const item = document.createElement("div");
+                item.className = "task-item";
+                item.innerHTML = `
+                    <input type="checkbox" class="task-checkbox" data-index="${index}" ${task.completed ? "checked" : ""}>
+                    <div class="task-content ${task.completed ? "completed" : ""}">${escapeHtml(task.content)}</div>
+                    <button class="del-btn" data-index="${index}">删除</button>
+                `;
+                taskList.appendChild(item);
+            })
+        }
+
+        function addNewTask() {
+            const text = taskInput.value.trim();
+            if(!text) {
+                alert("日程内容不能为空！");
+                return;
+            }
+            const list = getTasks();
+            list.push({
+                content: text,
+                completed: false
+            });
+            saveTasks(list);
+            taskInput.value = "";
+            renderTask();
+        }
+  
+        taskList.addEventListener("click", e => {
+            const list = getTasks();
+            const idx = Number(e.target.dataset.index);
+            if(e.target.classList.contains("task-checkbox")) {
+                list[idx].completed = !list[idx].completed;
+                saveTasks(list);
+                renderTask();
+            } else if(e.target.classList.contains("del-btn")) {
+                if(confirm("确定删除这条日程吗？")) {
+                    list.splice(idx, 1);
+                    saveTasks(list);
+                    renderTask();
+                }
+            }
+        })
+
+        addBtn.addEventListener("click", addNewTask);
+        taskInput.addEventListener("keydown", e => {
+            if(e.key === "Enter") addNewTask();
+        })
+
+  
+        renderTask();
+    </script>
+</body>
+</html>
